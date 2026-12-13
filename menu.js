@@ -17,7 +17,8 @@ let hasMoreServerMeals = true;
 let pageLoading = false;
 let pageLoadError = false;
 let visibleMealCount = MEALS_PAGE_SIZE;
-let hasScrolled = window.scrollY > 0;
+let scrollLoadArmed = true;
+let pendingAutoLoad = false;
 
 function getLoadedMeals() {
   const mealsById = new Map(getMealsCached().map(meal => [meal.id, meal]));
@@ -36,6 +37,7 @@ function getFilteredMeals() {
 function setCategory(cat) {
   currentCategory = cat;
   visibleMealCount = MEALS_PAGE_SIZE;
+  scrollLoadArmed = true;
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.cat === cat));
   const titles = { all: 'All Meals', rice: 'Rice Dishes', pasta: 'Pasta', grills: 'Grills', soups: 'Soups', drinks: 'Drinks', desserts: 'Desserts' };
   document.getElementById('menuTitle').textContent = titles[cat] || 'All Meals';
@@ -46,7 +48,7 @@ function renderMenu() {
   const meals = getFilteredMeals();
   const visibleMeals = meals.slice(0, visibleMealCount);
   const hasCachedMore = visibleMealCount < meals.length;
-  const needsLoadButton = hasCachedMore || hasMoreServerMeals || pageLoadError;
+  const needsScrollSentinel = hasCachedMore || hasMoreServerMeals || pageLoadError;
   document.getElementById('mealCount').textContent = `${meals.length}${hasMoreServerMeals ? '+' : ''} items`;
   const container = document.getElementById('menuMeals');
   const mealCards = visibleMeals.map(meal => `
@@ -82,15 +84,14 @@ function renderMenu() {
         : hasMoreServerMeals
           ? '<p class="meal-load-message" role="status">Looking for meals...</p>'
           : '<p class="meal-load-message" role="status">No meals found.</p>';
-  const loadButton = needsLoadButton
-    ? `<button class="meal-load-trigger" type="button" ${pageLoading ? 'disabled' : ''}>
-        ${pageLoading ? 'Loading more meals...' : pageLoadError ? 'Tap to retry loading' : 'Scroll for more meals'}
-      </button>`
+  const scrollSentinel = needsScrollSentinel
+    ? '<div class="meal-scroll-sentinel" aria-hidden="true"></div>'
+    : '';
+  const loadingSpinner = pageLoading
+    ? '<div class="meal-loading-spinner" role="status" aria-label="Loading more meals"></div>'
     : '';
 
-  container.innerHTML = `${mealCards}${emptyMessage}${loadButton}`;
-  container.querySelector('.meal-load-trigger')?.addEventListener('click', () => loadMoreMeals(true));
-  if (hasScrolled) window.requestAnimationFrame(loadIfNearEnd);
+  container.innerHTML = `${mealCards}${emptyMessage}${loadingSpinner}${scrollSentinel}`;
 }
 
 async function loadNextMealsPage() {
@@ -114,22 +115,23 @@ async function loadNextMealsPage() {
     pageLoading = false;
     renderMenu();
     hidePageLoader();
+    if (pendingAutoLoad) {
+      pendingAutoLoad = false;
+      loadMoreMeals();
+    }
   }
 }
 
-function loadMoreMeals(retry = false) {
-  if (pageLoading) return;
+function loadMoreMeals() {
   const meals = getFilteredMeals();
   const hasCachedMore = visibleMealCount < meals.length;
 
-  if (pageLoadError && !retry) {
-    if (hasCachedMore) {
-      visibleMealCount += MEALS_PAGE_SIZE;
-      renderMenu();
-    }
+  if (pageLoading) {
+    pendingAutoLoad = true;
     return;
   }
-  if (retry) pageLoadError = false;
+
+  if (pageLoadError) pageLoadError = false;
 
   if (hasCachedMore) visibleMealCount += MEALS_PAGE_SIZE;
   else if (hasMoreServerMeals) visibleMealCount += MEALS_PAGE_SIZE;
@@ -138,15 +140,25 @@ function loadMoreMeals(retry = false) {
 }
 
 function loadIfNearEnd() {
-  const button = document.querySelector('#menuMeals .meal-load-trigger');
-  if (!button) return;
-  const bounds = button.getBoundingClientRect();
-  if (bounds.top <= window.innerHeight + 160 && bounds.bottom >= 0) loadMoreMeals();
+  const sentinel = document.querySelector('#menuMeals .meal-scroll-sentinel');
+  if (!sentinel) {
+    scrollLoadArmed = true;
+    return;
+  }
+  const bounds = sentinel.getBoundingClientRect();
+  const isNearEnd = bounds.top <= window.innerHeight + 160 && bounds.bottom >= 0;
+  if (!isNearEnd) {
+    scrollLoadArmed = true;
+    return;
+  }
+  if (scrollLoadArmed) {
+    scrollLoadArmed = false;
+    loadMoreMeals();
+  }
 }
 
 function handleScroll() {
-  hasScrolled = true;
-  loadIfNearEnd();
+  window.requestAnimationFrame(loadIfNearEnd);
 }
 
 function openMealModal(mealId) {
@@ -236,6 +248,7 @@ function addMealToCart(mealId) {
 
 function filterMenu() {
   visibleMealCount = MEALS_PAGE_SIZE;
+  scrollLoadArmed = true;
   renderMenu();
 }
 
