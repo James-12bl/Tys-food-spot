@@ -1,4 +1,4 @@
-import { getGallery, getGalleryCached, hidePageLoader } from './main.js';
+import { getGallery, getGalleryCached, hidePageLoader } from './main.js?v=20261213';
 
 async function renderGallery() {
   const items = getGalleryCached().length > 0 ? getGalleryCached() : await getGallery();

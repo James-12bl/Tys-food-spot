@@ -4,8 +4,8 @@ import {
   getExtras, addExtra, deleteExtra,
   getSides, addSide, deleteSide,
   seedDatabase, showToast, getCart, hidePageLoader
-} from './main.js';
-import { db, getDoc, setDoc, doc } from './firebase-config.js';
+} from './main.js?v=20261213';
+import { db, getDoc, setDoc, doc } from './firebase-config.js?v=20261213';
 
 const DEFAULT_IMG = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400';
 let allMeals = [];

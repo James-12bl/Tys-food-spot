@@ -1,4 +1,4 @@
-import { getMeals, getMealsCached, addToCart } from './main.js';
+import { getMeals, getMealsCached, addToCart, showToast } from './main.js?v=20261213';
 
 function toggleSideMenu() {
   document.getElementById('sideMenu').classList.toggle('open');
@@ -52,11 +52,21 @@ function searchMeals() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  window.toggleSideMenu = toggleSideMenu;
+  window.addToCart = addToCart;
+
+  const hasCachedMeals = getMealsCached().length > 0;
+  if (hasCachedMeals) {
+    await renderPopularMeals();
+    document.getElementById('popularMealsLoader')?.classList.add('is-hidden');
+  }
+
   try {
     await getMeals();
     await renderPopularMeals();
-    window.toggleSideMenu = toggleSideMenu;
-    window.addToCart = addToCart;
+  } catch (error) {
+    console.error('Could not refresh meals from Firestore.', error);
+    if (!hasCachedMeals) showToast('Could not load meals. Please check your connection and try again.');
   } finally {
     document.getElementById('popularMealsLoader')?.classList.add('is-hidden');
   }

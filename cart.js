@@ -1,4 +1,4 @@
-import { getCart, removeFromCart, updateQty, clearCart, getCartTotal, showToast, hidePageLoader } from './main.js';
+import { getCart, removeFromCart, updateQty, clearCart, getCartTotal, showToast, hidePageLoader } from './main.js?v=20261213';
 
 function renderCart() {
   const cart = getCart();

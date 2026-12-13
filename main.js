@@ -1,11 +1,40 @@
-/* ========== FIREBASE IMPORTS ========== */
-import { db, mealsRef, galleryRef, extrasRef, sidesRef, getDocs, getDoc, doc, addDoc, setDoc, deleteDoc, updateDoc, query, orderBy, storage, ref, uploadBytes, getDownloadURL } from './firebase-config.js';
-
 /* ========== LOCAL CACHE ========== */
-let mealsCache = [];
+const MEALS_CACHE_KEY = 'tys_meals_cache_v1';
+function readMealsCache() {
+  try {
+    const saved = localStorage.getItem(MEALS_CACHE_KEY);
+    if (saved === null) return { meals: [], loaded: false };
+    const meals = JSON.parse(saved);
+    if (!Array.isArray(meals) || meals.some(meal => !meal || typeof meal.id !== 'string' || typeof meal.name !== 'string')) {
+      console.warn('Ignoring invalid cached meals.');
+      return { meals: [], loaded: false };
+    }
+    return { meals, loaded: true };
+  } catch (error) {
+    console.warn('Could not read cached meals.', error);
+    return { meals: [], loaded: false };
+  }
+}
+
+const savedMeals = readMealsCache();
+let mealsCache = savedMeals.meals;
+let mealsCacheLoaded = savedMeals.loaded;
+let mealsRequest = null;
 let galleryCache = [];
 let extrasCache = [];
 let sidesCache = [];
+
+function saveMealsCache() {
+  try {
+    localStorage.setItem(MEALS_CACHE_KEY, JSON.stringify(mealsCache));
+  } catch (error) {
+    console.warn('Could not save meals cache.', error);
+  }
+}
+
+function getFirebase() {
+  return import('./firebase-config.js?v=20261213');
+}
 
 /* ========== DEFAULT MEALS ========== */
 const DEFAULT_MEALS = [
@@ -43,6 +72,7 @@ const DEFAULT_SIDES = [
 
 /* ========== SEED DATA ========== */
 export async function seedDatabase() {
+  const { mealsRef, galleryRef, extrasRef, sidesRef, getDocs, addDoc } = await getFirebase();
   const mealSnap = await getDocs(mealsRef);
   if (mealSnap.empty) {
     for (const meal of DEFAULT_MEALS) await addDoc(mealsRef, meal);
@@ -63,26 +93,55 @@ export async function seedDatabase() {
 }
 
 /* ========== MEALS ========== */
-export async function getMeals() {
-  const snap = await getDocs(query(mealsRef, orderBy('name')));
-  mealsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  return mealsCache;
+export function getMeals() {
+  if (!mealsRequest) {
+    mealsRequest = getFirebase()
+      .then(({ mealsRef, getDocs, query, orderBy }) => getDocs(query(mealsRef, orderBy('name'))))
+      .then(snap => {
+        mealsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        mealsCacheLoaded = true;
+        saveMealsCache();
+        return mealsCache;
+      })
+      .finally(() => {
+        mealsRequest = null;
+      });
+  }
+  return mealsRequest;
 }
 export function getMealsCached() { return mealsCache; }
 
 export async function addMeal(meal) {
+  const { mealsRef, addDoc } = await getFirebase();
   const docRef = await addDoc(mealsRef, meal);
-  return { id: docRef.id, ...meal };
+  const savedMeal = { id: docRef.id, ...meal };
+  if (mealsCacheLoaded) {
+    mealsCache = [...mealsCache, savedMeal].sort((a, b) => a.name.localeCompare(b.name));
+    saveMealsCache();
+  }
+  return savedMeal;
 }
 export async function deleteMeal(id) {
+  const { db, doc, deleteDoc } = await getFirebase();
   await deleteDoc(doc(db, "meals", id));
+  if (mealsCacheLoaded) {
+    mealsCache = mealsCache.filter(meal => meal.id !== id);
+    saveMealsCache();
+  }
 }
 export async function updateMeal(id, data) {
+  const { db, doc, updateDoc } = await getFirebase();
   await updateDoc(doc(db, "meals", id), data);
+  if (mealsCacheLoaded) {
+    mealsCache = mealsCache.map(meal => meal.id === id ? { ...meal, ...data } : meal);
+    mealsCache.sort((a, b) => a.name.localeCompare(b.name));
+    saveMealsCache();
+  }
 }
 
 /* ========== GALLERY ========== */
 export async function getGallery() {
+  const { galleryRef, getDocs, query, orderBy } = await getFirebase();
   const snap = await getDocs(query(galleryRef, orderBy('name')));
   galleryCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   return galleryCache;
@@ -90,48 +149,60 @@ export async function getGallery() {
 export function getGalleryCached() { return galleryCache; }
 
 export async function addGalleryItem(item) {
+  const { galleryRef, addDoc } = await getFirebase();
   const docRef = await addDoc(galleryRef, item);
   return { id: docRef.id, ...item };
 }
 export async function deleteGalleryItem(id) {
+  const { db, doc, deleteDoc } = await getFirebase();
   await deleteDoc(doc(db, "gallery", id));
 }
 export async function updateGalleryItem(id, data) {
+  const { db, doc, updateDoc } = await getFirebase();
   await updateDoc(doc(db, "gallery", id), data);
 }
 
 /* ========== EXTRAS ========== */
 export async function getExtras() {
+  const { extrasRef, getDocs, query, orderBy } = await getFirebase();
   const snap = await getDocs(query(extrasRef, orderBy('name')));
   extrasCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   return extrasCache;
 }
 export function getExtrasCached() { return extrasCache; }
 export async function addExtra(extra) {
+  const { extrasRef, addDoc } = await getFirebase();
   const docRef = await addDoc(extrasRef, extra);
   return { id: docRef.id, ...extra };
 }
 export async function deleteExtra(id) {
+  const { db, doc, deleteDoc } = await getFirebase();
   await deleteDoc(doc(db, "extras", id));
 }
 
 /* ========== SIDES ========== */
 export async function getSides() {
+  const { sidesRef, getDocs, query, orderBy } = await getFirebase();
   const snap = await getDocs(query(sidesRef, orderBy('name')));
   sidesCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   return sidesCache;
 }
 export function getSidesCached() { return sidesCache; }
 export async function addSide(side) {
+  const { sidesRef, addDoc } = await getFirebase();
   const docRef = await addDoc(sidesRef, side);
   return { id: docRef.id, ...side };
 }
 export async function deleteSide(id) {
+  const { db, doc, deleteDoc } = await getFirebase();
   await deleteDoc(doc(db, "sides", id));
 }
 
 /* ========== IMAGE UPLOAD ========== */
 export async function uploadImage(file, path) {
+  await getFirebase();
+  const { getStorage, ref, uploadBytes, getDownloadURL } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js");
+  const storage = getStorage();
   const storageRef = ref(storage, path + '/' + Date.now() + '_' + file.name);
   await uploadBytes(storageRef, file);
   return await getDownloadURL(storageRef);

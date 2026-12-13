@@ -4,9 +4,7 @@
 // ============================================
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
 import { getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAPAUXcZLQizbTTHaq4XNiAMuGvJnF-MjU",
@@ -19,9 +17,24 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const analytics = getAnalytics(app);
+export let analytics = null;
 export const db = getFirestore(app);
-export const storage = getStorage(app);
+
+function initializeAnalytics() {
+  import("https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js")
+    .then(({ getAnalytics }) => {
+      analytics = getAnalytics(app);
+    })
+    .catch(error => console.warn('Firebase Analytics could not be initialized.', error));
+}
+
+if (typeof window !== 'undefined') {
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(initializeAnalytics, { timeout: 5000 });
+  } else {
+    window.setTimeout(initializeAnalytics, 0);
+  }
+}
 
 // Collection references
 export const mealsRef = collection(db, "meals");
@@ -29,4 +42,4 @@ export const galleryRef = collection(db, "gallery");
 export const extrasRef = collection(db, "extras");
 export const sidesRef = collection(db, "sides");
 
-export { collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, ref, uploadBytes, getDownloadURL };
+export { collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy };

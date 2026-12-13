@@ -1,4 +1,4 @@
-import { getMeals, getMealsCached, addToCart, showToast, hidePageLoader } from './main.js';
+import { getMeals, getMealsCached, addToCart, showToast, hidePageLoader } from './main.js?v=20261213';
 
 let currentCategory = 'all';
 let selectedExtras = {};
@@ -136,17 +136,28 @@ function addMealToCart(mealId) {
 function filterMenu() { renderMenu(); }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  const urlParams = new URLSearchParams(window.location.search);
+  const cat = urlParams.get('cat') || 'all';
+  window.setCategory = setCategory;
+  window.filterMenu = filterMenu;
+  window.openMealModal = openMealModal;
+  window.closeMealModal = closeMealModal;
+  window.toggleExtra = toggleExtra;
+  window.toggleSide = toggleSide;
+  window.addMealToCart = addMealToCart;
+
+  const hasCachedMeals = getMealsCached().length > 0;
+  if (hasCachedMeals) {
+    setCategory(cat);
+    hidePageLoader();
+  }
+
   try {
     await getMeals();
-    const urlParams = new URLSearchParams(window.location.search);
-    const cat = urlParams.get('cat') || 'all';
     setCategory(cat);
-    window.setCategory = setCategory;
-    window.openMealModal = openMealModal;
-    window.closeMealModal = closeMealModal;
-    window.toggleExtra = toggleExtra;
-    window.toggleSide = toggleSide;
-    window.addMealToCart = addMealToCart;
+  } catch (error) {
+    console.error('Could not refresh meals from Firestore.', error);
+    if (!hasCachedMeals) showToast('Could not load meals. Please check your connection and try again.');
   } finally {
     hidePageLoader();
   }

@@ -1,4 +1,4 @@
-import { showToast, hidePageLoader } from './main.js';
+import { showToast, hidePageLoader } from './main.js?v=20261213';
 
 function submitContact(e) {
   e.preventDefault();
