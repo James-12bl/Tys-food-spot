@@ -1,5 +1,6 @@
 /* ========== LOCAL CACHE ========== */
 const MEALS_CACHE_KEY = 'tys_meals_cache_v1';
+export const MEALS_PAGE_SIZE = 4;
 function readMealsCache() {
   try {
     const saved = localStorage.getItem(MEALS_CACHE_KEY);
@@ -33,7 +34,7 @@ function saveMealsCache() {
 }
 
 function getFirebase() {
-  return import('./firebase-config.js?v=20261213d');
+  return import('./firebase-config.js?v=20261213e');
 }
 
 /* ========== DEFAULT MEALS ========== */
@@ -109,6 +110,31 @@ export function getMeals() {
   }
   return mealsRequest;
 }
+
+export async function getMealsPage(cursor = null) {
+  const { mealsRef, getDocs, query, orderBy, limit, startAfter } = await getFirebase();
+  const constraints = [orderBy('name')];
+  if (cursor) constraints.push(startAfter(cursor));
+  constraints.push(limit(MEALS_PAGE_SIZE));
+
+  const snapshot = await getDocs(query(mealsRef, ...constraints));
+  const docs = snapshot.docs;
+  return {
+    meals: docs.map(doc => ({ id: doc.id, ...doc.data() })),
+    cursor: docs.length > 0 ? docs[docs.length - 1] : cursor,
+    hasMore: docs.length === MEALS_PAGE_SIZE
+  };
+}
+
+export function cacheMealsPage(pageMeals) {
+  const mealsById = new Map(mealsCache.map(meal => [meal.id, meal]));
+  pageMeals.forEach(meal => mealsById.set(meal.id, meal));
+  mealsCache = [...mealsById.values()].sort((a, b) => a.name.localeCompare(b.name));
+  mealsCacheLoaded = mealsCache.length > 0;
+  saveMealsCache();
+  return mealsCache;
+}
+
 export function getMealsCached() { return mealsCache; }
 
 export async function addMeal(meal) {

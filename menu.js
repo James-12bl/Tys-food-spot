@@ -1,29 +1,55 @@
-import { getMeals, getMealsCached, addToCart, showToast, hidePageLoader } from './main.js?v=20261213e';
+import {
+  MEALS_PAGE_SIZE,
+  getMealsPage,
+  getMealsCached,
+  cacheMealsPage,
+  addToCart,
+  showToast,
+  hidePageLoader
+} from './main.js?v=20261213f';
 
 let currentCategory = 'all';
 let selectedExtras = {};
 let selectedSides = {};
+let serverMeals = [];
+let pageCursor = null;
+let hasMoreServerMeals = true;
+let pageLoading = false;
+let pageLoadError = false;
+let visibleMealCount = MEALS_PAGE_SIZE;
+let hasScrolled = window.scrollY > 0;
+
+function getLoadedMeals() {
+  const mealsById = new Map(getMealsCached().map(meal => [meal.id, meal]));
+  serverMeals.forEach(meal => mealsById.set(meal.id, meal));
+  return [...mealsById.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function getFilteredMeals() {
+  const search = document.getElementById('menuSearch').value.trim().toLowerCase();
+  return getLoadedMeals().filter(meal =>
+    (currentCategory === 'all' || meal.category === currentCategory) &&
+    meal.name.toLowerCase().includes(search)
+  );
+}
 
 function setCategory(cat) {
   currentCategory = cat;
+  visibleMealCount = MEALS_PAGE_SIZE;
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.cat === cat));
   const titles = { all: 'All Meals', rice: 'Rice Dishes', pasta: 'Pasta', grills: 'Grills', soups: 'Soups', drinks: 'Drinks', desserts: 'Desserts' };
   document.getElementById('menuTitle').textContent = titles[cat] || 'All Meals';
   renderMenu();
 }
 
-async function renderMenu() {
-  const search = document.getElementById('menuSearch').value.toLowerCase();
-  let meals = getMealsCached().length > 0 ? getMealsCached() : await getMeals();
-  if (currentCategory !== 'all') meals = meals.filter(m => m.category === currentCategory);
-  if (search) meals = meals.filter(m => m.name.toLowerCase().includes(search));
-  document.getElementById('mealCount').textContent = meals.length + ' items';
+function renderMenu() {
+  const meals = getFilteredMeals();
+  const visibleMeals = meals.slice(0, visibleMealCount);
+  const hasCachedMore = visibleMealCount < meals.length;
+  const needsLoadButton = hasCachedMore || hasMoreServerMeals || pageLoadError;
+  document.getElementById('mealCount').textContent = `${meals.length}${hasMoreServerMeals ? '+' : ''} items`;
   const container = document.getElementById('menuMeals');
-  if (meals.length === 0) {
-    container.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:40px;">No meals found.</p>';
-    return;
-  }
-  container.innerHTML = meals.map(meal => `
+  const mealCards = visibleMeals.map(meal => `
     <div class="meal-card">
       <div class="meal-img-wrap">
         <img src="${meal.image}" alt="${meal.name}" loading="lazy">
@@ -46,6 +72,81 @@ async function renderMenu() {
       </div>
     </div>
   `).join('');
+
+  const emptyMessage = meals.length > 0
+    ? ''
+    : pageLoading
+      ? '<p class="meal-load-message" role="status">Loading meals...</p>'
+      : pageLoadError
+        ? '<p class="meal-load-message" role="alert">Could not load meals. Please try again.</p>'
+        : hasMoreServerMeals
+          ? '<p class="meal-load-message" role="status">Looking for meals...</p>'
+          : '<p class="meal-load-message" role="status">No meals found.</p>';
+  const loadButton = needsLoadButton
+    ? `<button class="meal-load-trigger" type="button" ${pageLoading ? 'disabled' : ''}>
+        ${pageLoading ? 'Loading more meals...' : pageLoadError ? 'Tap to retry loading' : 'Scroll for more meals'}
+      </button>`
+    : '';
+
+  container.innerHTML = `${mealCards}${emptyMessage}${loadButton}`;
+  container.querySelector('.meal-load-trigger')?.addEventListener('click', () => loadMoreMeals(true));
+  if (hasScrolled) window.requestAnimationFrame(loadIfNearEnd);
+}
+
+async function loadNextMealsPage() {
+  if (pageLoading || !hasMoreServerMeals) return;
+  const hadNoLoadedMeals = getLoadedMeals().length === 0;
+  pageLoading = true;
+  pageLoadError = false;
+  renderMenu();
+
+  try {
+    const page = await getMealsPage(pageCursor);
+    serverMeals.push(...page.meals);
+    pageCursor = page.cursor;
+    hasMoreServerMeals = page.hasMore;
+    cacheMealsPage(page.meals);
+  } catch (error) {
+    pageLoadError = true;
+    console.error('Could not load another meals page from Firestore.', error);
+    if (hadNoLoadedMeals) showToast('Could not load meals. Please check your connection and try again.');
+  } finally {
+    pageLoading = false;
+    renderMenu();
+    hidePageLoader();
+  }
+}
+
+function loadMoreMeals(retry = false) {
+  if (pageLoading) return;
+  const meals = getFilteredMeals();
+  const hasCachedMore = visibleMealCount < meals.length;
+
+  if (pageLoadError && !retry) {
+    if (hasCachedMore) {
+      visibleMealCount += MEALS_PAGE_SIZE;
+      renderMenu();
+    }
+    return;
+  }
+  if (retry) pageLoadError = false;
+
+  if (hasCachedMore) visibleMealCount += MEALS_PAGE_SIZE;
+  else if (hasMoreServerMeals) visibleMealCount += MEALS_PAGE_SIZE;
+  renderMenu();
+  if (hasMoreServerMeals) void loadNextMealsPage();
+}
+
+function loadIfNearEnd() {
+  const button = document.querySelector('#menuMeals .meal-load-trigger');
+  if (!button) return;
+  const bounds = button.getBoundingClientRect();
+  if (bounds.top <= window.innerHeight + 160 && bounds.bottom >= 0) loadMoreMeals();
+}
+
+function handleScroll() {
+  hasScrolled = true;
+  loadIfNearEnd();
 }
 
 function openMealModal(mealId) {
@@ -133,7 +234,10 @@ function addMealToCart(mealId) {
   closeMealModal();
 }
 
-function filterMenu() { renderMenu(); }
+function filterMenu() {
+  visibleMealCount = MEALS_PAGE_SIZE;
+  renderMenu();
+}
 
 document.addEventListener('DOMContentLoaded', async () => {
   const urlParams = new URLSearchParams(window.location.search);
@@ -145,6 +249,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.toggleExtra = toggleExtra;
   window.toggleSide = toggleSide;
   window.addMealToCart = addMealToCart;
+  window.addToCart = addToCart;
+  window.addEventListener('scroll', handleScroll, { passive: true });
 
   const hasCachedMeals = getMealsCached().length > 0;
   if (hasCachedMeals) {
@@ -154,18 +260,5 @@ document.addEventListener('DOMContentLoaded', async () => {
       '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:40px;" role="status">Loading meals...</p>';
   }
   hidePageLoader();
-
-  try {
-    await getMeals();
-    setCategory(cat);
-  } catch (error) {
-    console.error('Could not refresh meals from Firestore.', error);
-    if (!hasCachedMeals) {
-      document.getElementById('menuMeals').innerHTML =
-        '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:40px;" role="alert">Could not load meals. Please try again.</p>';
-      showToast('Could not load meals. Please check your connection and try again.');
-    }
-  } finally {
-    hidePageLoader();
-  }
+  void loadNextMealsPage();
 });

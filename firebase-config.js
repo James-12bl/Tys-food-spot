@@ -4,7 +4,7 @@
 // ============================================
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, startAfter } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAPAUXcZLQizbTTHaq4XNiAMuGvJnF-MjU",
@@ -42,4 +42,4 @@ export const galleryRef = collection(db, "gallery");
 export const extrasRef = collection(db, "extras");
 export const sidesRef = collection(db, "sides");
 
-export { collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy };
+export { collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, startAfter };
