@@ -63,12 +63,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;" role="status">Loading popular meals...</p>';
   }
   document.getElementById('popularMealsLoader')?.classList.add('is-hidden');
-  const slowLoadTimer = hasCachedMeals ? null : window.setTimeout(() => {
-    if (!getMealsCached().length) {
-      document.getElementById('popularMeals').innerHTML =
-        '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;" role="status">Popular meals are taking longer than expected. Check your connection.</p>';
-    }
-  }, 4500);
 
   try {
     await getMeals();
@@ -81,7 +75,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       showToast('Could not load meals. Please check your connection and try again.');
     }
   } finally {
-    if (slowLoadTimer !== null) window.clearTimeout(slowLoadTimer);
     document.getElementById('popularMealsLoader')?.classList.add('is-hidden');
   }
 });

@@ -154,12 +154,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:40px;" role="status">Loading meals...</p>';
   }
   hidePageLoader();
-  const slowLoadTimer = hasCachedMeals ? null : window.setTimeout(() => {
-    if (!getMealsCached().length) {
-      document.getElementById('menuMeals').innerHTML =
-        '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:40px;" role="status">Menu is taking longer than expected. Check your connection.</p>';
-    }
-  }, 4500);
 
   try {
     await getMeals();
@@ -172,7 +166,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       showToast('Could not load meals. Please check your connection and try again.');
     }
   } finally {
-    if (slowLoadTimer !== null) window.clearTimeout(slowLoadTimer);
     hidePageLoader();
   }
 });
