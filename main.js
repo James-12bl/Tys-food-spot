@@ -34,7 +34,7 @@ function saveMealsCache() {
 }
 
 function getFirebase() {
-  return import('./firebase-config.js?v=20261213e');
+  return import('./firebase-config.js?v=20261213f');
 }
 
 /* ========== DEFAULT MEALS ========== */
@@ -222,6 +222,29 @@ export async function addSide(side) {
 export async function deleteSide(id) {
   const { db, doc, deleteDoc } = await getFirebase();
   await deleteDoc(doc(db, "sides", id));
+}
+
+/* ========== DELIVERY LOCATIONS ========== */
+export async function getDeliveryLocations() {
+  const { deliveryLocationsRef, getDocs, query, orderBy } = await getFirebase();
+  const snap = await getDocs(query(deliveryLocationsRef, orderBy('name')));
+  return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+}
+
+export async function addDeliveryLocation(location) {
+  const { deliveryLocationsRef, addDoc } = await getFirebase();
+  const docRef = await addDoc(deliveryLocationsRef, location);
+  return { id: docRef.id, ...location };
+}
+
+export async function updateDeliveryLocation(id, data) {
+  const { db, doc, updateDoc } = await getFirebase();
+  await updateDoc(doc(db, "deliveryLocations", id), data);
+}
+
+export async function deleteDeliveryLocation(id) {
+  const { db, doc, deleteDoc } = await getFirebase();
+  await deleteDoc(doc(db, "deliveryLocations", id));
 }
 
 /* ========== IMAGE UPLOAD ========== */

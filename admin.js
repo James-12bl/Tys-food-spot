@@ -3,20 +3,31 @@ import {
   getGallery, addGalleryItem, deleteGalleryItem, updateGalleryItem,
   getExtras, addExtra, deleteExtra,
   getSides, addSide, deleteSide,
+  getDeliveryLocations, addDeliveryLocation, updateDeliveryLocation, deleteDeliveryLocation,
   seedDatabase, showToast, getCart, hidePageLoader
-} from './main.js?v=20261213e';
-import { db, getDoc, setDoc, doc } from './firebase-config.js?v=20261213d';
+} from './main.js?v=20261213f';
+import { db, getDoc, setDoc, doc } from './firebase-config.js?v=20261213f';
 
 const DEFAULT_IMG = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400';
 let allMeals = [];
 let allGallery = [];
 let allExtras = [];
 let allSides = [];
+let allDeliveryLocations = [];
 let editingMealId = null;
 let editingGalleryId = null;
 const PATTERN_DOC = doc(db, 'settings', 'adminPattern');
 let pattern = [];
 let drawing = false;
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
 
 async function hashPattern(value) {
   const bytes = new TextEncoder().encode(value);
@@ -176,16 +187,18 @@ function updateStats() {
 }
 
 async function loadAllData() {
-  [allMeals, allGallery, allExtras, allSides] = await Promise.all([
+  [allMeals, allGallery, allExtras, allSides, allDeliveryLocations] = await Promise.all([
     getMeals(),
     getGallery(),
     getExtras(),
-    getSides()
+    getSides(),
+    getDeliveryLocations()
   ]);
   renderAdminMeals();
   renderGalleryAdmin();
   renderExtrasAdmin();
   renderSidesAdmin();
+  renderDeliveryLocationsAdmin();
   populateExtrasSelect();
   populateSidesSelect();
   updateStats();
@@ -633,6 +646,82 @@ function confirmDeleteSide(id, name) {
   }
 }
 
+function handleDeliveryLocationSubmit(e) {
+    e.preventDefault();
+    const id = document.getElementById('dLocationId').value;
+    const name = document.getElementById('dLocationName').value.trim();
+    const price = Number(document.getElementById('dLocationPrice').value);
+    if (!name || !Number.isFinite(price) || price < 0) {
+      showToast('Please enter a location name and valid price.');
+      return;
+    }
+
+    const operation = id
+      ? updateDeliveryLocation(id, { name, price })
+      : addDeliveryLocation({ name, price });
+    operation.then(() => {
+      showToast(id ? 'Delivery location updated!' : 'Delivery location added!');
+      resetDeliveryLocationForm();
+      loadAllData();
+    }).catch(error => {
+      console.error('Could not save delivery location.', error);
+      showToast('Could not save the delivery location. Please try again.');
+    });
+}
+
+function renderDeliveryLocationsAdmin() {
+    const container = document.getElementById('adminDeliveryLocationsList');
+    if (!container) return;
+    if (allDeliveryLocations.length === 0) {
+      container.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:20px;">No delivery locations yet.</p>';
+      return;
+    }
+    container.innerHTML = allDeliveryLocations.map(location => `
+      <div class="admin-meal-item">
+        <div class="admin-meal-info" style="flex:1">
+          <h4>${escapeHtml(location.name)}</h4>
+          <p>N${Number(location.price).toLocaleString()} delivery</p>
+        </div>
+        <div class="admin-meal-actions">
+          <button class="btn-edit" onclick="editDeliveryLocation('${location.id}')" title="Edit"><i class="fas fa-edit"></i></button>
+          <button class="btn-delete" onclick="confirmDeleteDeliveryLocation('${location.id}')" title="Delete"><i class="fas fa-trash"></i></button>
+        </div>
+      </div>
+    `).join('');
+}
+
+function editDeliveryLocation(id) {
+    const location = allDeliveryLocations.find(item => item.id === id);
+    if (!location) return;
+    document.getElementById('dLocationId').value = location.id;
+    document.getElementById('dLocationName').value = location.name;
+    document.getElementById('dLocationPrice').value = location.price;
+    document.getElementById('deliveryLocationFormTitle').innerHTML = '<i class="fas fa-edit"></i> Edit Delivery Location';
+    document.getElementById('submitDeliveryLocationBtn').innerHTML = '<i class="fas fa-save"></i> Save Changes';
+    document.getElementById('cancelDeliveryLocationEdit').style.display = 'inline-flex';
+    document.getElementById('dLocationName').focus();
+}
+
+function resetDeliveryLocationForm() {
+    document.getElementById('deliveryLocationForm').reset();
+    document.getElementById('dLocationId').value = '';
+    document.getElementById('deliveryLocationFormTitle').innerHTML = '<i class="fas fa-map-marker-alt"></i> Add Delivery Location';
+    document.getElementById('submitDeliveryLocationBtn').innerHTML = '<i class="fas fa-plus"></i> Add Location';
+    document.getElementById('cancelDeliveryLocationEdit').style.display = 'none';
+}
+
+function confirmDeleteDeliveryLocation(id) {
+    const location = allDeliveryLocations.find(item => item.id === id);
+    if (!location || !confirm(`Delete delivery location "${location.name}"?`)) return;
+    deleteDeliveryLocation(id).then(() => {
+      showToast('Delivery location deleted!');
+      loadAllData();
+    }).catch(error => {
+      console.error('Could not delete delivery location.', error);
+      showToast('Could not delete the delivery location. Please try again.');
+    });
+}
+
 function renderInquiries() {
   const inquiries = JSON.parse(localStorage.getItem('tys_inquiries') || '[]');
   const container = document.getElementById('inquiriesList');
@@ -668,6 +757,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const sideForm = document.getElementById('sideForm');
   if (sideForm) sideForm.addEventListener('submit', handleAddSide);
 
+  const deliveryLocationForm = document.getElementById('deliveryLocationForm');
+  if (deliveryLocationForm) deliveryLocationForm.addEventListener('submit', handleDeliveryLocationSubmit);
+  document.getElementById('cancelDeliveryLocationEdit')?.addEventListener('click', resetDeliveryLocationForm);
+
   const resetBtn = document.getElementById('resetMealsBtn');
   if (resetBtn) resetBtn.addEventListener('click', resetMeals);
 
@@ -679,6 +772,8 @@ document.addEventListener('DOMContentLoaded', () => {
   window.confirmDeleteGallery = confirmDeleteGallery;
   window.confirmDeleteExtra = confirmDeleteExtra;
   window.confirmDeleteSide = confirmDeleteSide;
+  window.editDeliveryLocation = editDeliveryLocation;
+  window.confirmDeleteDeliveryLocation = confirmDeleteDeliveryLocation;
   window.seedDatabase = seedDatabase;
   window.resetMealForm = resetMealForm;
   window.resetGalleryForm = resetGalleryForm;

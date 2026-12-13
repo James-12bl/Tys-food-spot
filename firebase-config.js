@@ -41,5 +41,6 @@ export const mealsRef = collection(db, "meals");
 export const galleryRef = collection(db, "gallery");
 export const extrasRef = collection(db, "extras");
 export const sidesRef = collection(db, "sides");
+export const deliveryLocationsRef = collection(db, "deliveryLocations");
 
 export { collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, startAfter };

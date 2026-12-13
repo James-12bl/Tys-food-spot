@@ -111,7 +111,8 @@
 .admin-form,
 #galleryForm,
 #extraForm,
-#sideForm {
+#sideForm,
+#deliveryLocationForm {
   background: #f4f2ee;
   border: 1px solid #e2dfd7;
   border-radius: 14px;
@@ -461,7 +462,8 @@
   .admin-form,
   #galleryForm,
   #extraForm,
-  #sideForm {
+  #sideForm,
+  #deliveryLocationForm {
     padding: 14px;
   }
   .submit-btn {

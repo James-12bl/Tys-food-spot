@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ty's Food Spot - Cart</title>
-  <link rel="stylesheet" href="style.css?v=20260831">
-  <link rel="stylesheet" href="cart.css?v=20260831">
+  <link rel="stylesheet" href="style.css?v=20261213b">
+  <link rel="stylesheet" href="cart.css?v=20261213">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
@@ -32,8 +32,9 @@
       <h3>Order Summary</h3>
       <div class="summary-row"><span>Subtotal</span><span id="subtotal">N0</span></div>
       <div class="summary-row"><span>Refreshment</span><span>N500</span></div>
+      <div class="summary-row"><span>Delivery</span><span id="deliveryFee">N0</span></div>
       <div class="summary-row total"><span>Total</span><span id="total">N0</span></div>
-      <button class="checkout-btn" onclick="checkout()"><i class="fas fa-credit-card"></i> Proceed to Checkout</button>
+      <button class="checkout-btn" id="checkoutButton" onclick="checkout()"><i class="fas fa-credit-card"></i> Proceed to Checkout</button>
     </div>
   </div>
 
@@ -62,6 +63,15 @@
         </div>
         
         <div class="modal-total" id="modalTotal"></div>
+
+        <div class="delivery-fields">
+          <label for="deliveryLocation">Delivery Location (Optional)</label>
+          <select id="deliveryLocation" onchange="updateDeliveryFee()">
+            <option value="">Select a delivery location</option>
+          </select>
+          <label for="deliveryAddress">Full Delivery Address *</label>
+          <textarea id="deliveryAddress" rows="3" minlength="7" autocomplete="street-address" placeholder="Enter at least 7 characters for your address" required></textarea>
+        </div>
         
         <button class="btn-pay" onclick="showPaymentSent()"><i class="fas fa-check-circle"></i> I've Sent the Money</button>
       </div>
@@ -90,7 +100,7 @@
     <a href="contact.html" class="nav-item"><i class="fas fa-envelope"></i>Contact</a>
   </nav>
 
-  <script type="module" src="main.js?v=20261213e"></script>
-  <script type="module" src="cart.js?v=20261213e"></script>
+  <script type="module" src="main.js?v=20261213f"></script>
+  <script type="module" src="cart.js?v=20261213m"></script>
 </body>
 </html>

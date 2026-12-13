@@ -1,4 +1,55 @@
-import { getCart, removeFromCart, updateQty, clearCart, getCartTotal, showToast, hidePageLoader } from './main.js?v=20261213e';
+import {
+  getCart,
+  removeFromCart,
+  updateQty,
+  clearCart,
+  getCartTotal,
+  getDeliveryLocations,
+  showToast,
+  hidePageLoader
+} from './main.js?v=20261213f';
+
+let deliveryLocations = [];
+const REFRESHMENT_FEE = 500;
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+function getSelectedDeliveryLocation() {
+  const selectedId = document.getElementById('deliveryLocation')?.value;
+  return deliveryLocations.find(location => location.id === selectedId);
+}
+
+function getDeliveryFee() {
+  const location = getSelectedDeliveryLocation();
+  return location ? Number(location.price) || 0 : 0;
+}
+
+function renderDeliveryLocations() {
+  const select = document.getElementById('deliveryLocation');
+  if (!select) return;
+  select.innerHTML = '<option value="">Select a delivery location</option>' + deliveryLocations.map(location =>
+    `<option value="${location.id}">${escapeHtml(location.name)} - N${Number(location.price).toLocaleString()}</option>`
+  ).join('');
+  updateDeliveryFee();
+}
+
+function updateDeliveryFee() {
+  const fee = getDeliveryFee();
+  const subtotal = getCartTotal();
+  document.getElementById('deliveryFee').textContent = 'N' + fee.toLocaleString();
+  document.getElementById('total').textContent = 'N' + (subtotal + REFRESHMENT_FEE + fee).toLocaleString();
+  const modalTotal = document.getElementById('modalTotal');
+  if (modalTotal && document.getElementById('paymentModal').classList.contains('active')) {
+    modalTotal.textContent = 'N' + (subtotal + REFRESHMENT_FEE + fee).toLocaleString();
+  }
+}
 
 function renderCart() {
   const cart = getCart();
@@ -47,7 +98,7 @@ function renderCart() {
 
   const subtotal = getCartTotal();
   document.getElementById('subtotal').textContent = 'N' + subtotal.toLocaleString();
-  document.getElementById('total').textContent = 'N' + (subtotal + 500).toLocaleString();
+  updateDeliveryFee();
 }
 
 function changeQty(cartKey, delta) {
@@ -70,8 +121,9 @@ function removeItem(cartKey) {
 function checkout() {
   const cart = getCart();
   if (cart.length === 0) return;
-  const total = getCartTotal() + 500;
+  const total = getCartTotal() + REFRESHMENT_FEE + getDeliveryFee();
   document.getElementById('modalTotal').textContent = 'N' + total.toLocaleString();
+  document.querySelector('.payment-modal-content').scrollTop = 0;
   document.getElementById('paymentModal').classList.add('active');
   document.getElementById('paymentStep1').style.display = 'block';
   document.getElementById('paymentStep2').style.display = 'none';
@@ -79,11 +131,20 @@ function checkout() {
 }
 
 function closePaymentModal() {
-  document.getElementById('paymentModal').classList.remove('active');
+  const modal = document.getElementById('paymentModal');
+  modal.classList.remove('active');
+  modal.querySelector('.payment-modal-content').scrollTop = 0;
   document.body.style.overflow = '';
+  document.getElementById('checkoutButton').focus();
 }
 
 function showPaymentSent() {
+  const address = document.getElementById('deliveryAddress').value.trim();
+  if (address.length < 7) {
+    showToast('Please enter a delivery address with at least 7 characters.');
+    document.getElementById('deliveryAddress').focus();
+    return;
+  }
   document.getElementById('paymentStep1').style.display = 'none';
   document.getElementById('paymentStep2').style.display = 'block';
 }
@@ -106,8 +167,10 @@ function copyAccountNumber() {
 function completeOrderOnWhatsApp() {
   const cart = getCart();
   const subtotal = getCartTotal();
-  const delivery = 500;
-  const total = subtotal + delivery;
+  const deliveryLocation = getSelectedDeliveryLocation();
+  const deliveryAddress = document.getElementById('deliveryAddress').value.trim();
+  const delivery = getDeliveryFee();
+  const total = subtotal + REFRESHMENT_FEE + delivery;
   
   let msg = `🍽️ *New Order from Ty's Food Spot*\n\n*Order Items:*\n`;
   cart.forEach((item, i) => {
@@ -121,7 +184,10 @@ function completeOrderOnWhatsApp() {
   });
   
   msg += `\n*Subtotal:* N${subtotal.toLocaleString()}\n`;
-  msg += `*Refreshment:* N${delivery.toLocaleString()}\n`;
+  msg += `*Delivery Location:* ${deliveryLocation ? deliveryLocation.name : 'Not selected'}\n`;
+  msg += `*Delivery Address:* ${deliveryAddress}\n`;
+  msg += `*Refreshment:* N${REFRESHMENT_FEE.toLocaleString()}\n`;
+  msg += `*Delivery:* N${delivery.toLocaleString()}\n`;
   msg += `*Total:* N${total.toLocaleString()}\n\n`;
   msg += `✅ *Payment Status:* I have made payment to Moniepoint Account 5288079233 (Ighere Tracy).\n`;
   msg += `📎 *Please find attached screenshot of transaction as proof of payment.*\n\n`;
@@ -134,7 +200,7 @@ function completeOrderOnWhatsApp() {
   window.open(url, '_blank');
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   try {
     renderCart();
     window.changeQty = changeQty;
@@ -144,6 +210,19 @@ document.addEventListener('DOMContentLoaded', () => {
     window.showPaymentSent = showPaymentSent;
     window.copyAccountNumber = copyAccountNumber;
     window.completeOrderOnWhatsApp = completeOrderOnWhatsApp;
+    window.updateDeliveryFee = updateDeliveryFee;
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && document.getElementById('paymentModal').classList.contains('active')) {
+        closePaymentModal();
+      }
+    });
+    try {
+      deliveryLocations = await getDeliveryLocations();
+    } catch (error) {
+      console.error('Could not load delivery locations.', error);
+      showToast('Could not load delivery locations. Please try again.');
+    }
+    renderDeliveryLocations();
   } finally {
     hidePageLoader();
   }
