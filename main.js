@@ -33,7 +33,7 @@ function saveMealsCache() {
 }
 
 function getFirebase() {
-  return import('./firebase-config.js?v=20261213');
+  return import('./firebase-config.js?v=20261213d');
 }
 
 /* ========== DEFAULT MEALS ========== */

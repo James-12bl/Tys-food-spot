@@ -1,4 +1,4 @@
-import { getMeals, getMealsCached, addToCart, showToast, hidePageLoader } from './main.js?v=20261213';
+import { getMeals, getMealsCached, addToCart, showToast, hidePageLoader } from './main.js?v=20261213e';
 
 let currentCategory = 'all';
 let selectedExtras = {};
@@ -7,7 +7,7 @@ let selectedSides = {};
 function setCategory(cat) {
   currentCategory = cat;
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.cat === cat));
-  const titles = { all: 'All Meals', rice: 'Rice Dishes', pasta: 'Pasta', grills: 'Grills', soups: 'Soups', drinks: 'Drinks' };
+  const titles = { all: 'All Meals', rice: 'Rice Dishes', pasta: 'Pasta', grills: 'Grills', soups: 'Soups', drinks: 'Drinks', desserts: 'Desserts' };
   document.getElementById('menuTitle').textContent = titles[cat] || 'All Meals';
   renderMenu();
 }
@@ -149,16 +149,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   const hasCachedMeals = getMealsCached().length > 0;
   if (hasCachedMeals) {
     setCategory(cat);
-    hidePageLoader();
+  } else {
+    document.getElementById('menuMeals').innerHTML =
+      '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:40px;" role="status">Loading meals...</p>';
   }
+  hidePageLoader();
+  const slowLoadTimer = hasCachedMeals ? null : window.setTimeout(() => {
+    if (!getMealsCached().length) {
+      document.getElementById('menuMeals').innerHTML =
+        '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:40px;" role="status">Menu is taking longer than expected. Check your connection.</p>';
+    }
+  }, 4500);
 
   try {
     await getMeals();
     setCategory(cat);
   } catch (error) {
     console.error('Could not refresh meals from Firestore.', error);
-    if (!hasCachedMeals) showToast('Could not load meals. Please check your connection and try again.');
+    if (!hasCachedMeals) {
+      document.getElementById('menuMeals').innerHTML =
+        '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:40px;" role="alert">Could not load meals. Please try again.</p>';
+      showToast('Could not load meals. Please check your connection and try again.');
+    }
   } finally {
+    if (slowLoadTimer !== null) window.clearTimeout(slowLoadTimer);
     hidePageLoader();
   }
 });

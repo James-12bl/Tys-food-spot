@@ -1,4 +1,4 @@
-import { getMeals, getMealsCached, addToCart, showToast } from './main.js?v=20261213';
+import { getMeals, getMealsCached, addToCart, showToast } from './main.js?v=20261213e';
 
 function toggleSideMenu() {
   document.getElementById('sideMenu').classList.toggle('open');
@@ -58,16 +58,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   const hasCachedMeals = getMealsCached().length > 0;
   if (hasCachedMeals) {
     await renderPopularMeals();
-    document.getElementById('popularMealsLoader')?.classList.add('is-hidden');
+  } else {
+    document.getElementById('popularMeals').innerHTML =
+      '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;" role="status">Loading popular meals...</p>';
   }
+  document.getElementById('popularMealsLoader')?.classList.add('is-hidden');
+  const slowLoadTimer = hasCachedMeals ? null : window.setTimeout(() => {
+    if (!getMealsCached().length) {
+      document.getElementById('popularMeals').innerHTML =
+        '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;" role="status">Popular meals are taking longer than expected. Check your connection.</p>';
+    }
+  }, 4500);
 
   try {
     await getMeals();
     await renderPopularMeals();
   } catch (error) {
     console.error('Could not refresh meals from Firestore.', error);
-    if (!hasCachedMeals) showToast('Could not load meals. Please check your connection and try again.');
+    if (!hasCachedMeals) {
+      document.getElementById('popularMeals').innerHTML =
+        '<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:24px;" role="alert">Could not load meals. Please try again.</p>';
+      showToast('Could not load meals. Please check your connection and try again.');
+    }
   } finally {
+    if (slowLoadTimer !== null) window.clearTimeout(slowLoadTimer);
     document.getElementById('popularMealsLoader')?.classList.add('is-hidden');
   }
 });

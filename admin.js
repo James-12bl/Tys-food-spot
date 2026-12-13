@@ -4,8 +4,8 @@ import {
   getExtras, addExtra, deleteExtra,
   getSides, addSide, deleteSide,
   seedDatabase, showToast, getCart, hidePageLoader
-} from './main.js?v=20261213';
-import { db, getDoc, setDoc, doc } from './firebase-config.js?v=20261213';
+} from './main.js?v=20261213e';
+import { db, getDoc, setDoc, doc } from './firebase-config.js?v=20261213d';
 
 const DEFAULT_IMG = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400';
 let allMeals = [];
@@ -176,10 +176,12 @@ function updateStats() {
 }
 
 async function loadAllData() {
-  allMeals = await getMeals();
-  allGallery = await getGallery();
-  allExtras = await getExtras();
-  allSides = await getSides();
+  [allMeals, allGallery, allExtras, allSides] = await Promise.all([
+    getMeals(),
+    getGallery(),
+    getExtras(),
+    getSides()
+  ]);
   renderAdminMeals();
   renderGalleryAdmin();
   renderExtrasAdmin();
