@@ -121,7 +121,7 @@ function completeOrderOnWhatsApp() {
   });
   
   msg += `\n*Subtotal:* N${subtotal.toLocaleString()}\n`;
-  msg += `*Delivery Fee:* N${delivery.toLocaleString()}\n`;
+  msg += `*Refreshment:* N${delivery.toLocaleString()}\n`;
   msg += `*Total:* N${total.toLocaleString()}\n\n`;
   msg += `✅ *Payment Status:* I have made payment to Moniepoint Account 5288079233 (Ighere Tracy).\n`;
   msg += `📎 *Please find attached screenshot of transaction as proof of payment.*\n\n`;
